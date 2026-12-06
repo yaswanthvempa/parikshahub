@@ -1,0 +1,32 @@
+{
+  "name": "result-notification",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "worker": "tsx src/worker.ts",
+    "notifications:worker": "tsx src/notifications-worker.ts",
+    "test:e2e:notifications": "tsx --test --test-concurrency=1 tests/notifications.e2e.test.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test --test-concurrency=1 tests/normalization.test.ts tests/providers.test.ts tests/worker.test.ts tests/notifications-worker.test.ts tests/result.integration.test.ts tests/notifications.integration.test.ts"
+  },
+  "dependencies": {
+    "amqplib": "^0.10.8",
+    "dotenv": "^18.0.10",
+    "drizzle-orm": "^0.45.4",
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/amqplib": "^0.10.7",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

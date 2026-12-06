@@ -1,0 +1,866 @@
+{
+  "id": "f87a4edb-5c42-4796-9a65-5631103da23b",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.inbox_events": {
+      "name": "inbox_events",
+      "schema": "",
+      "columns": {
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "event_type": {
+          "name": "event_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trace_id": {
+          "name": "trace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "processed_at": {
+          "name": "processed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.normalization_versions": {
+      "name": "normalization_versions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "exam_id": {
+          "name": "exam_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "formula_version": {
+          "name": "formula_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'shift-zscore-to-overall-v1'"
+        },
+        "standard_deviation_method": {
+          "name": "standard_deviation_method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'population'"
+        },
+        "zero_shift_standard_deviation_rule": {
+          "name": "zero_shift_standard_deviation_rule",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'overall_mean'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "normalization_versions_exam_version_unique": {
+          "name": "normalization_versions_exam_version_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "exam_id",
+            "version"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "normalization_versions_version_check": {
+          "name": "normalization_versions_version_check",
+          "value": "\"normalization_versions\".\"version\" > 0"
+        },
+        "normalization_versions_formula_check": {
+          "name": "normalization_versions_formula_check",
+          "value": "\"normalization_versions\".\"formula_version\" = 'shift-zscore-to-overall-v1'"
+        },
+        "normalization_versions_stddev_method_check": {
+          "name": "normalization_versions_stddev_method_check",
+          "value": "\"normalization_versions\".\"standard_deviation_method\" = 'population'"
+        },
+        "normalization_versions_zero_stddev_rule_check": {
+          "name": "normalization_versions_zero_stddev_rule_check",
+          "value": "\"normalization_versions\".\"zero_shift_standard_deviation_rule\" = 'overall_mean'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.normalized_results": {
+      "name": "normalized_results",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "result_revision_id": {
+          "name": "result_revision_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision_candidate_id": {
+          "name": "revision_candidate_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "raw_scoring_result_id": {
+          "name": "raw_scoring_result_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "normalization_version_id": {
+          "name": "normalization_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "normalized_marks": {
+          "name": "normalized_marks",
+          "type": "numeric(8, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "merit_rank": {
+          "name": "merit_rank",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "normalized_results_raw_revision_unique": {
+          "name": "normalized_results_raw_revision_unique",
+          "columns": [
+            {
+              "expression": "result_revision_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "raw_scoring_result_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "normalized_results_rank_index": {
+          "name": "normalized_results_rank_index",
+          "columns": [
+            {
+              "expression": "result_revision_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "merit_rank",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "normalized_results_result_revision_id_result_revisions_id_fk": {
+          "name": "normalized_results_result_revision_id_result_revisions_id_fk",
+          "tableFrom": "normalized_results",
+          "tableTo": "result_revisions",
+          "columnsFrom": [
+            "result_revision_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "normalized_results_revision_candidate_id_result_revision_candidates_id_fk": {
+          "name": "normalized_results_revision_candidate_id_result_revision_candidates_id_fk",
+          "tableFrom": "normalized_results",
+          "tableTo": "result_revision_candidates",
+          "columnsFrom": [
+            "revision_candidate_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "normalized_results_raw_scoring_result_id_raw_scoring_results_id_fk": {
+          "name": "normalized_results_raw_scoring_result_id_raw_scoring_results_id_fk",
+          "tableFrom": "normalized_results",
+          "tableTo": "raw_scoring_results",
+          "columnsFrom": [
+            "raw_scoring_result_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "normalized_results_normalization_version_id_normalization_versions_id_fk": {
+          "name": "normalized_results_normalization_version_id_normalization_versions_id_fk",
+          "tableFrom": "normalized_results",
+          "tableTo": "normalization_versions",
+          "columnsFrom": [
+            "normalization_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "normalized_results_revision_candidate_unique": {
+          "name": "normalized_results_revision_candidate_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "result_revision_id",
+            "revision_candidate_id"
+          ]
+        },
+        "normalized_results_revision_rank_unique": {
+          "name": "normalized_results_revision_rank_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "result_revision_id",
+            "merit_rank"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "normalized_results_merit_rank_check": {
+          "name": "normalized_results_merit_rank_check",
+          "value": "\"normalized_results\".\"merit_rank\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.raw_scoring_results": {
+      "name": "raw_scoring_results",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "source_event_id": {
+          "name": "source_event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sheet_id": {
+          "name": "sheet_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "candidate_id": {
+          "name": "candidate_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "exam_id": {
+          "name": "exam_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shift_id": {
+          "name": "shift_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "answer_key_version": {
+          "name": "answer_key_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "correct_count": {
+          "name": "correct_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wrong_count": {
+          "name": "wrong_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "blank_count": {
+          "name": "blank_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dropped_count": {
+          "name": "dropped_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "raw_marks": {
+          "name": "raw_marks",
+          "type": "numeric(8, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trace_id": {
+          "name": "trace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scored_at": {
+          "name": "scored_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "raw_scoring_results_exam_shift_index": {
+          "name": "raw_scoring_results_exam_shift_index",
+          "columns": [
+            {
+              "expression": "exam_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "shift_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "answer_key_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "raw_scoring_results_source_event_id_unique": {
+          "name": "raw_scoring_results_source_event_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "source_event_id"
+          ]
+        },
+        "raw_scoring_results_sheet_key_version_unique": {
+          "name": "raw_scoring_results_sheet_key_version_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "sheet_id",
+            "answer_key_version"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "raw_scoring_results_counts_check": {
+          "name": "raw_scoring_results_counts_check",
+          "value": "\"raw_scoring_results\".\"correct_count\" >= 0 AND \"raw_scoring_results\".\"wrong_count\" >= 0 AND \"raw_scoring_results\".\"blank_count\" >= 0 AND \"raw_scoring_results\".\"dropped_count\" >= 0 AND \"raw_scoring_results\".\"correct_count\" + \"raw_scoring_results\".\"wrong_count\" + \"raw_scoring_results\".\"blank_count\" + \"raw_scoring_results\".\"dropped_count\" = 150"
+        },
+        "raw_scoring_results_answer_key_version_check": {
+          "name": "raw_scoring_results_answer_key_version_check",
+          "value": "\"raw_scoring_results\".\"answer_key_version\" > 0"
+        },
+        "raw_scoring_results_marks_check": {
+          "name": "raw_scoring_results_marks_check",
+          "value": "\"raw_scoring_results\".\"raw_marks\" >= -37.5 AND \"raw_scoring_results\".\"raw_marks\" <= 150"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.result_revision_candidates": {
+      "name": "result_revision_candidates",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "result_revision_id": {
+          "name": "result_revision_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision_shift_id": {
+          "name": "revision_shift_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "candidate_id": {
+          "name": "candidate_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sheet_id": {
+          "name": "sheet_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date_of_birth": {
+          "name": "date_of_birth",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "raw_scoring_result_id": {
+          "name": "raw_scoring_result_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "result_revision_candidates_pending_index": {
+          "name": "result_revision_candidates_pending_index",
+          "columns": [
+            {
+              "expression": "result_revision_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"result_revision_candidates\".\"raw_scoring_result_id\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "result_revision_candidates_result_revision_id_result_revisions_id_fk": {
+          "name": "result_revision_candidates_result_revision_id_result_revisions_id_fk",
+          "tableFrom": "result_revision_candidates",
+          "tableTo": "result_revisions",
+          "columnsFrom": [
+            "result_revision_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "result_revision_candidates_revision_shift_id_result_revision_shifts_id_fk": {
+          "name": "result_revision_candidates_revision_shift_id_result_revision_shifts_id_fk",
+          "tableFrom": "result_revision_candidates",
+          "tableTo": "result_revision_shifts",
+          "columnsFrom": [
+            "revision_shift_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "result_revision_candidates_raw_scoring_result_id_raw_scoring_results_id_fk": {
+          "name": "result_revision_candidates_raw_scoring_result_id_raw_scoring_results_id_fk",
+          "tableFrom": "result_revision_candidates",
+          "tableTo": "raw_scoring_results",
+          "columnsFrom": [
+            "raw_scoring_result_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "result_revision_candidates_revision_candidate_unique": {
+          "name": "result_revision_candidates_revision_candidate_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "result_revision_id",
+            "candidate_id"
+          ]
+        },
+        "result_revision_candidates_revision_sheet_unique": {
+          "name": "result_revision_candidates_revision_sheet_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "result_revision_id",
+            "sheet_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.result_revision_shifts": {
+      "name": "result_revision_shifts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "result_revision_id": {
+          "name": "result_revision_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shift_id": {
+          "name": "shift_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "answer_key_version": {
+          "name": "answer_key_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expected_candidate_count": {
+          "name": "expected_candidate_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "raw_mean": {
+          "name": "raw_mean",
+          "type": "numeric(12, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "raw_standard_deviation": {
+          "name": "raw_standard_deviation",
+          "type": "numeric(12, 6)",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "result_revision_shifts_shift_index": {
+          "name": "result_revision_shifts_shift_index",
+          "columns": [
+            {
+              "expression": "shift_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "result_revision_shifts_result_revision_id_result_revisions_id_fk": {
+          "name": "result_revision_shifts_result_revision_id_result_revisions_id_fk",
+          "tableFrom": "result_revision_shifts",
+          "tableTo": "result_revisions",
+          "columnsFrom": [
+            "result_revision_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "result_revision_shifts_revision_shift_unique": {
+          "name": "result_revision_shifts_revision_shift_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "result_revision_id",
+            "shift_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "result_revision_shifts_answer_key_version_check": {
+          "name": "result_revision_shifts_answer_key_version_check",
+          "value": "\"result_revision_shifts\".\"answer_key_version\" > 0"
+        },
+        "result_revision_shifts_expected_count_check": {
+          "name": "result_revision_shifts_expected_count_check",
+          "value": "\"result_revision_shifts\".\"expected_candidate_count\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.result_revisions": {
+      "name": "result_revisions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "exam_id": {
+          "name": "exam_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision_number": {
+          "name": "revision_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "normalization_version_id": {
+          "name": "normalization_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'collecting'"
+        },
+        "scheduled_at": {
+          "name": "scheduled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "overall_mean": {
+          "name": "overall_mean",
+          "type": "numeric(12, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "overall_standard_deviation": {
+          "name": "overall_standard_deviation",
+          "type": "numeric(12, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "result_revisions_exam_status_index": {
+          "name": "result_revisions_exam_status_index",
+          "columns": [
+            {
+              "expression": "exam_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "revision_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "result_revisions_normalization_version_id_normalization_versions_id_fk": {
+          "name": "result_revisions_normalization_version_id_normalization_versions_id_fk",
+          "tableFrom": "result_revisions",
+          "tableTo": "normalization_versions",
+          "columnsFrom": [
+            "normalization_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "result_revisions_exam_revision_unique": {
+          "name": "result_revisions_exam_revision_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "exam_id",
+            "revision_number"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "result_revisions_revision_number_check": {
+          "name": "result_revisions_revision_number_check",
+          "value": "\"result_revisions\".\"revision_number\" > 0"
+        },
+        "result_revisions_reason_check": {
+          "name": "result_revisions_reason_check",
+          "value": "length(trim(\"result_revisions\".\"reason\")) > 0"
+        },
+        "result_revisions_status_check": {
+          "name": "result_revisions_status_check",
+          "value": "\"result_revisions\".\"status\" IN ('collecting', 'ready', 'published')"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

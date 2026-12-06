@@ -1,0 +1,1 @@
+ALTER TABLE "applicants" ADD CONSTRAINT "applicants_mobile_unique" UNIQUE("mobile");

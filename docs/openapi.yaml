@@ -1,0 +1,648 @@
+openapi: 3.1.0
+info:
+  title: ParikshaHub Service APIs
+  version: 1.0.0
+  description: Local demo APIs for application fees, allocation/admit cards, scanning/scoring and result publication. These endpoints are unauthenticated and must remain on a trusted network.
+servers:
+  - url: /
+paths:
+  /health:
+    get:
+      summary: Check service and database readiness
+      responses:
+        "200":
+          description: Service is ready.
+        "503":
+          description: Database is unavailable.
+  /api/applicants:
+    post:
+      summary: Register an applicant
+      tags: [Application]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName, email, mobile]
+              properties:
+                fullName:
+                  type: string
+                  minLength: 1
+                email:
+                  type: string
+                  format: email
+                mobile:
+                  type: string
+                  minLength: 1
+      responses:
+        "201":
+          description: Applicant created.
+        "400":
+          description: Invalid applicant fields.
+        "409":
+          description: Email is already registered.
+  /api/payments:
+    post:
+      summary: Create a pending application payment
+      tags: [Application]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [applicantId, hasFullFeeWaiver]
+              properties:
+                applicantId:
+                  type: integer
+                  minimum: 1
+                hasFullFeeWaiver:
+                  type: boolean
+      responses:
+        "201":
+          description: Payment created; amount is ₹500 or ₹0 for a full waiver.
+        "400":
+          description: Invalid request.
+        "404":
+          description: Applicant not found.
+        "409":
+          description: Applicant already has a payment.
+  /api/payments/callback:
+    post:
+      summary: Simulate a payment success callback
+      description: This local endpoint does not contact a payment provider or verify a gateway signature.
+      tags: [Application]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [applicantId, gatewayPaymentReference]
+              properties:
+                applicantId:
+                  type: integer
+                  minimum: 1
+                gatewayPaymentReference:
+                  type: string
+                  minLength: 1
+      responses:
+        "200":
+          description: Payment marked paid or an identical callback was already processed.
+        "400":
+          description: Invalid request.
+        "404":
+          description: Payment not found.
+        "409":
+          description: Payment was already processed with a different reference.
+  /api/payments/{applicantId}:
+    get:
+      summary: Get payment status for an applicant
+      tags: [Application]
+      parameters:
+        - name: applicantId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Payment details.
+        "400":
+          description: Invalid applicant ID.
+        "404":
+          description: Payment not found.
+  /api/allocations/run:
+    post:
+      summary: Run deterministic seat allocation
+      tags: [Allocation]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                examId:
+                  type: string
+                  format: uuid
+                runId:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: Allocation summary.
+        "400":
+          description: Invalid identifiers.
+  /api/allocations/{candidateId}:
+    get:
+      summary: Get a candidate's current allocation
+      tags: [Allocation]
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Current allocation.
+        "404":
+          description: Current allocation not found.
+  /api/allocations/run/{runId}:
+    get:
+      summary: Get an allocation run summary
+      tags: [Allocation]
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Allocation run summary.
+        "404":
+          description: Allocation run not found.
+  /api/admit-cards/{candidateId}:
+    get:
+      summary: Retrieve a candidate's current admit card
+      tags: [Allocation]
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Current admit card.
+        "404":
+          description: No current admit card exists.
+    post:
+      summary: Issue an admit card for the current allocation
+      tags: [Allocation]
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "201":
+          description: Admit card issued.
+        "404":
+          description: Candidate has no current allocation.
+  /api/admit-cards/verify/{token}:
+    get:
+      summary: Verify an admit-card QR token
+      tags: [Allocation]
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Token identifies a card with a current allocation.
+        "404":
+          description: Card is invalid or no longer current.
+  /api/scans/sheets:
+    post:
+      summary: Upload a scanned sheet with structured answers
+      tags: [Scanning]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [candidateId, allocationId, answers, image]
+              properties:
+                candidateId:
+                  type: string
+                  format: uuid
+                allocationId:
+                  type: string
+                  format: uuid
+                answers:
+                  type: string
+                  description: JSON object with string question numbers 1-150 and values A-D, empty string, or null.
+                image:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: New scanned sheet recorded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadResult"
+        "200":
+          description: Identical upload already exists.
+        "400":
+          description: Invalid fields, answers, or image.
+        "409":
+          description: A different sheet already exists for the allocation or no complete key exists.
+        "413":
+          description: Image exceeds the 10 MiB upload limit.
+        "503":
+          description: Allocation service is unavailable.
+  /api/scans/sheets/{sheetId}/status:
+    get:
+      summary: Retrieve scan processing status
+      tags: [Scanning]
+      parameters:
+        - $ref: "#/components/parameters/SheetId"
+      responses:
+        "200":
+          description: Current scan status.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sheetId:
+                    type: string
+                    format: uuid
+                  uploadStatus:
+                    type: string
+                    enum: [uploaded, processing, processed, failed]
+                  uploadedAt:
+                    type: string
+                    format: date-time
+                  processedAt:
+                    type: [string, "null"]
+                    format: date-time
+                  processingAttempts:
+                    type: integer
+                  nextAttemptAt:
+                    type: [string, "null"]
+                    format: date-time
+        "400":
+          description: Invalid sheet UUID.
+        "404":
+          description: Sheet not found.
+  /api/scans/results/{candidateId}:
+    get:
+      summary: Retrieve raw scoring results for a candidate
+      tags: [Scoring]
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Raw scoring result list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ScoringResult"
+        "400":
+          description: Invalid candidate UUID.
+  /api/answer-keys:
+    post:
+      summary: Create an immutable versioned answer key
+      tags: [Answer keys]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerKeyInput"
+      responses:
+        "201":
+          description: Answer-key version created.
+        "400":
+          description: Invalid answer-key data.
+        "409":
+          description: This answer-key version already exists.
+  /api/answer-keys/{examId}/{shiftId}/{version}:
+    get:
+      summary: Retrieve a specific answer-key version
+      tags: [Answer keys]
+      parameters:
+        - name: examId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: shiftId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Complete answer-key version.
+        "400":
+          description: Invalid identifiers or version.
+        "404":
+          description: Answer-key version not found.
+  /api/result-revisions:
+    post:
+      summary: Create a numbered result revision with its final-key candidate manifest
+      description: The manifest supplies required candidate/sheet IDs, date-of-birth snapshots and mobile numbers for local delivery simulation; no other service database is queried.
+      tags: [Results]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [examId, reason, normalizationVersion, shifts]
+              properties:
+                examId:
+                  type: string
+                  format: uuid
+                reason:
+                  type: string
+                  minLength: 1
+                normalizationVersion:
+                  type: integer
+                  minimum: 1
+                scheduledAt:
+                  type: [string, "null"]
+                  format: date-time
+                shifts:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [shiftId, answerKeyVersion, candidates]
+                    properties:
+                      shiftId:
+                        type: string
+                        format: uuid
+                      answerKeyVersion:
+                        type: integer
+                        minimum: 1
+                      candidates:
+                        type: array
+                        minItems: 1
+                        items:
+                          type: object
+                          required: [candidateId, sheetId, dateOfBirth, mobile]
+                          properties:
+                            candidateId:
+                              type: string
+                              format: uuid
+                            sheetId:
+                              type: string
+                              format: uuid
+                            dateOfBirth:
+                              type: string
+                              format: date
+                            mobile:
+                              type: string
+                              pattern: '^\+?[1-9]\d{9,14}$'
+      responses:
+        "201":
+          description: Revision created in collecting or ready state.
+        "400":
+          description: Invalid revision manifest.
+  /api/result-revisions/{revisionId}:
+    get:
+      summary: Get revision status, manifest counts and normalization statistics
+      tags: [Results]
+      parameters:
+        - name: revisionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Revision status.
+        "404":
+          description: Revision not found.
+  /api/result-revisions/{revisionId}/publish:
+    post:
+      summary: Publish a complete result revision
+      description: Fails if any expected sheet is missing a score for the revision's exact final answer-key version, or if its scheduled time has not arrived.
+      tags: [Results]
+      parameters:
+        - name: revisionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Revision was published.
+        "404":
+          description: Revision not found.
+        "409":
+          description: Revision is incomplete, already published, or not yet scheduled.
+  /api/results/candidates/{candidateId}:
+    get:
+      summary: Get the latest published result for a candidate in each exam
+      tags: [Results]
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Latest published candidate results.
+        "400":
+          description: Invalid candidate UUID.
+  /api/results/exams/{examId}/revisions/{revisionNumber}/candidates/{candidateId}:
+    get:
+      summary: Get a candidate's result for a published revision
+      tags: [Results]
+      parameters:
+        - name: examId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: revisionNumber
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: candidateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Candidate result from a published revision.
+        "404":
+          description: Published result not found.
+  /api/results/exams/{examId}/revisions/{revisionNumber}/merit-list:
+    get:
+      summary: Get the published merit list for an exam revision
+      tags: [Results]
+      parameters:
+        - name: examId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: revisionNumber
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Merit list ordered by normalized marks and tie-breakers.
+        "404":
+          description: Published merit list not found.
+  /api/notifications/candidates/{candidateId}:
+    get:
+      summary: Get simulated notification delivery status for a candidate
+      description: Does not return phone numbers. This endpoint has no candidate authentication in the local demo.
+      tags: [Notifications]
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Notification status records.
+        "400":
+          description: Invalid candidate UUID.
+  /api/notifications/{notificationId}/attempts:
+    get:
+      summary: Get provider-simulator attempts for a notification
+      description: This endpoint has no authentication in the local demo.
+      tags: [Notifications]
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Notification attempts.
+        "400":
+          description: Invalid notification UUID.
+components:
+  parameters:
+    SheetId:
+      name: sheetId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    UploadResult:
+      type: object
+      required: [sheetId, allocationId, uploadStatus, duplicate, requeued]
+      properties:
+        sheetId:
+          type: string
+          format: uuid
+        allocationId:
+          type: string
+          format: uuid
+        uploadStatus:
+          type: string
+          enum: [uploaded, processing, processed, failed]
+        uploadedAt:
+          type: string
+          format: date-time
+        duplicate:
+          type: boolean
+        requeued:
+          type: boolean
+    AnswerKeyInput:
+      type: object
+      required: [examId, shiftId, version, questions]
+      properties:
+        examId:
+          type: string
+          format: uuid
+        shiftId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        questions:
+          type: array
+          minItems: 150
+          maxItems: 150
+          items:
+            type: object
+            required: [questionNumber, acceptedAnswers, isDropped]
+            properties:
+              questionNumber:
+                type: integer
+                minimum: 1
+                maximum: 150
+              acceptedAnswers:
+                type: array
+                uniqueItems: true
+                items:
+                  type: string
+                  enum: [A, B, C, D]
+              isDropped:
+                type: boolean
+    ScoringResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        scannedSheetId:
+          type: string
+          format: uuid
+        answerKeyVersion:
+          type: integer
+        correctCount:
+          type: integer
+        wrongCount:
+          type: integer
+        blankCount:
+          type: integer
+        droppedCount:
+          type: integer
+        rawMarks:
+          type: number
+        createdAt:
+          type: string
+          format: date-time

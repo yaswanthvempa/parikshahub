@@ -1,0 +1,25 @@
+{
+  "name": "parikshahub",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node scripts/test-services.mjs",
+    "test:e2e": "node --env-file=.env --import ./services/application-fee/node_modules/tsx/dist/loader.mjs --test --test-concurrency=1 tests/invariants.test.ts tests/e2e-workflows.test.ts tests/scenarios.test.ts",
+    "scenario": "node scripts/run-assessment-scenario.mjs",
+    "typecheck": "node scripts/typecheck-services.mjs",
+    "build:web": "npm run build --prefix apps/web",
+    "load:check": "node scripts/load-check.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}
